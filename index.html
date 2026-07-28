@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>3-Tier Secure Toy Store</title>
+    <style>
+        body { font-family: monospace; background: #0f0f0f; color: #fff; padding: 30px; text-align: center; }
+        .box { background: #1a1a1a; border: 1px solid #333; padding: 25px; width: 350px; margin: 20px auto; border-radius: 5px; }
+        input { width: 90%; padding: 10px; margin: 8px 0; background: #000; color: #0f0; border: 1px solid #555; }
+        button { background: #e74c3c; color: #fff; border: none; padding: 10px; width: 95%; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        button:hover { background: #c0392b; }
+        pre { background: #000; color: #f1c40f; padding: 15px; text-align: left; border: 1px solid #e74c3c; }
+    </style>
+</head>
+<body>
+    <h1>🧸 3-TIER SECURE TOY VAULT</h1>
+    <p>Hệ thống bảo mật xác thực qua Gmail thật. Không có đường tắt.</p>
+
+    <div class="box" id="reg_box">
+        <h3>Đăng ký tài khoản nhận OTP</h3>
+        <input type="text" id="reg_user" placeholder="Username...">
+        <input type="email" id="reg_email" placeholder="Email nhận OTP thật...">
+        <button onclick="register()">ĐĂNG KÝ & GỬI OTP</button>
+    </div>
+
+    <div class="box" id="verify_box" style="display:none;">
+        <h3>Xác thực mã OTP từ Gmail</h3>
+        <input type="text" id="ver_email" placeholder="Nhập lại Email...">
+        <input type="text" id="ver_otp" placeholder="Mã 6 số trong Gmail...">
+        <button onclick="verifyOTP()">XÁC THỰC ĐĂNG NHẬP</button>
+    </div>
+
+    <div class="box" id="vault_box" style="display:none; width: 500px;">
+        <h3>Kho chứa Profile (Tầng 3)</h3>
+        <button onclick="fetchProfile()">LẤY THÔNG TIN PROFILE</button>
+        <pre id="result_area">Chưa tải dữ liệu...</pre>
+    </div>
+
+    <script>
+        let userToken = "";
+
+        async function register() {
+            const username = document.getElementById('reg_user').value;
+            const email = document.getElementById('reg_email').value;
+            
+            const res = await fetch('/.netlify/functions/auth', {
+                method: 'POST',
+                body: JSON.stringify({ action: 'register', username, email })
+            });
+            const data = await res.json();
+            alert(data.message || data.error);
+            if(res.ok) {
+                document.getElementById('ver_email').value = email;
+                document.getElementById('reg_box').style.display = 'none';
+                document.getElementById('verify_box').style.display = 'block';
+            }
+        }
+
+        async function verifyOTP() {
+            const email = document.getElementById('ver_email').value;
+            const otp = document.getElementById('ver_otp').value;
+
+            const res = await fetch('/.netlify/functions/auth', {
+                method: 'POST',
+                body: JSON.stringify({ action: 'verify', email, otp })
+            });
+            const data = await res.json();
+            alert(data.message || data.error);
+            if(res.ok) {
+                userToken = data.token;
+                document.getElementById('verify_box').style.display = 'none';
+                document.getElementById('vault_box').style.display = 'block';
+            }
+        }
+
+        async function fetchProfile() {
+            const res = await fetch('/.netlify/functions/vault', {
+                method: 'POST',
+                body: JSON.stringify({ token: userToken })
+            });
+            const data = await res.json();
+            document.getElementById('result_area').innerText = JSON.stringify(data, null, 4);
+        }
+    </script>
+</body>
+</html>
