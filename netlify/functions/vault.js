@@ -1,55 +1,43 @@
-// Khởi tạo Database giả lập có sẵn tài khoản Admin (id: 1)
-global.usersDb = global.usersDb || [
-    { id: 1, username: 'admin', email: 'admin@defcon.internal', role: 'admin', otp: '999999' }
-];
+const querystring = require('querystring');
 
 exports.handler = async (event) => {
     if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'Method Not Allowed' };
 
     try {
-        const body = JSON.parse(event.body);
-        const { token, target_id } = body;
+        const params = querystring.parse(event.body);
+        const token = params.receipt_token;
 
-        if (!token) return { statusCode: 401, body: JSON.stringify({ error: 'Chưa cung cấp Token định danh.' }) };
+        const htmlHeader = `<body style="background:#000; font-family:monospace; padding:40px; text-align:center;">`;
+        const backBtn = `<br><br><a href="/" style="color:#0f0;">Quay lại</a></body>`;
 
+        if (!token) {
+            return { statusCode: 400, headers: {'Content-Type': 'text/html'}, body: `${htmlHeader}<h2 style="color:red;">Lỗi: Chưa nhập mã hóa đơn.</h2>${backBtn}` };
+        }
+
+        // Giải mã Base64
         const decoded = JSON.parse(Buffer.from(token, 'base64').toString('utf-8'));
-        const db = global.usersDb;
-        
-        // IDOR Vulnerability: Tin tưởng tuyệt đối vào target_id do người dùng truyền lên
-        const lookupId = target_id || decoded.id;
-        const targetUser = db.find(u => u.id == lookupId);
 
-        if (!targetUser) return { statusCode: 404, body: JSON.stringify({ error: 'Không tìm thấy tài khoản.' }) };
-
-        if (targetUser.role === 'admin') {
-            return {
-                statusCode: 200,
-                body: JSON.stringify({
-                    status: 'success',
-                    profile: {
-                        username: targetUser.username,
-                        email: targetUser.email,
-                        role: targetUser.role,
-                        flag: process.env.DEFCON_FLAG || "CTF{3_T13R_4RCH1T3CTUR3_B1R0K3N}"
-                    }
-                })
+        if (decoded.role === 'admin') {
+            return { 
+                statusCode: 200, 
+                headers: {'Content-Type': 'text/html'},
+                body: `${htmlHeader}
+                       <h1 style="color:#0f0;">CẤP QUYỀN QUẢN TRỊ VIÊN THÀNH CÔNG</h1>
+                       <h2 style="color:yellow;">FLAG CỦA BẠN:</h2>
+                       <h1 style="background:red; color:white; padding:20px; border-radius:10px;">
+                           ${process.env.DEFCON_FLAG || "CTF{H1DD3N_F13LD_M4N1PUL4T10N_M4ST3R}"}
+                       </h1>
+                       ${backBtn}`
             };
         } else {
-            return {
-                statusCode: 200,
-                body: JSON.stringify({
-                    status: 'success',
-                    profile: {
-                        username: targetUser.username,
-                        email: targetUser.email,
-                        role: targetUser.role,
-                        message: "Bạn không có quyền xem thông tin tối mật."
-                    }
-                })
+            return { 
+                statusCode: 403, 
+                headers: {'Content-Type': 'text/html'},
+                body: `${htmlHeader}<h2 style="color:red;">Truy cập bị từ chối! Hóa đơn này thuộc về [${decoded.role}]. Cút!</h2>${backBtn}` 
             };
         }
 
     } catch (e) {
-        return { statusCode: 500, body: JSON.stringify({ error: 'Lỗi hệ thống tầng dữ liệu.' }) };
+        return { statusCode: 500, headers: {'Content-Type': 'text/html'}, body: `Lỗi: Token không hợp lệ định dạng Base64.` };
     }
 };
